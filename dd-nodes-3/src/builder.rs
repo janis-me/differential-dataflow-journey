@@ -1,4 +1,7 @@
-use crate::graph::{Edge, Node, NodeId};
+use crate::graph::{
+    AdditionNode, DivisionNode, Edge, InputNode, MultiplicationNode, Node, NodeId, OutputNode,
+    SubtractionNode,
+};
 use std::collections::HashMap;
 
 /// A builder for constructing node graphs with a fluent API
@@ -22,7 +25,8 @@ impl GraphBuilder {
     pub fn add_input(&mut self, name: &str) -> NodeId {
         let id = self.next_id;
         self.next_id += 1;
-        self.nodes.insert(id, Node::new_input(id, name.to_string()));
+        self.nodes
+            .insert(id, InputNode::new(name.to_string()).to_node(id));
         id
     }
 
@@ -30,7 +34,7 @@ impl GraphBuilder {
     pub fn add_output(&mut self) -> NodeId {
         let id = self.next_id;
         self.next_id += 1;
-        self.nodes.insert(id, Node::new_output(id));
+        self.nodes.insert(id, OutputNode::new().to_node(id));
         id
     }
 
@@ -38,7 +42,7 @@ impl GraphBuilder {
     pub fn add_add(&mut self) -> NodeId {
         let id = self.next_id;
         self.next_id += 1;
-        self.nodes.insert(id, Node::new_add(id));
+        self.nodes.insert(id, AdditionNode::new().to_node(id));
         id
     }
 
@@ -46,7 +50,7 @@ impl GraphBuilder {
     pub fn add_subtract(&mut self) -> NodeId {
         let id = self.next_id;
         self.next_id += 1;
-        self.nodes.insert(id, Node::new_subtract(id));
+        self.nodes.insert(id, SubtractionNode::new().to_node(id));
         id
     }
 
@@ -54,7 +58,7 @@ impl GraphBuilder {
     pub fn add_multiply(&mut self) -> NodeId {
         let id = self.next_id;
         self.next_id += 1;
-        self.nodes.insert(id, Node::new_multiply(id));
+        self.nodes.insert(id, MultiplicationNode::new().to_node(id));
         id
     }
 
@@ -62,7 +66,7 @@ impl GraphBuilder {
     pub fn add_divide(&mut self) -> NodeId {
         let id = self.next_id;
         self.next_id += 1;
-        self.nodes.insert(id, Node::new_divide(id));
+        self.nodes.insert(id, DivisionNode::new(id).to_node(id));
         id
     }
 

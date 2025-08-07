@@ -7,10 +7,6 @@ edition = "2024"
 name = "dd_nodes"
 path = "src/lib.rs"
 
-[[bin]]
-name = "dd-nodes"
-path = "examples/simple.rs"
-
 [dependencies]
 timely = "0.21.5"
 differential-dataflow = "0.15.4"

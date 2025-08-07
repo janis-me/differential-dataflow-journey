@@ -1,4 +1,7 @@
-use dd_nodes::{Edge, InputEvent, Node, process_node_graph};
+use dd_nodes::{
+    AdditionNode, DivisionNode, Edge, InputEvent, InputNode, MultiplicationNode, OutputNode,
+    SubtractionNode, process_node_graph,
+};
 use differential_dataflow::AsCollection;
 use timely::dataflow::operators::*;
 
@@ -24,16 +27,16 @@ fn main() {
 
             // Create nodes
             let nodes = vec![
-                Node::new_input(1, "a".to_string()),
-                Node::new_input(2, "b".to_string()),
-                Node::new_input(3, "c".to_string()),
-                Node::new_input(4, "d".to_string()),
-                Node::new_input(5, "e".to_string()),
-                Node::new_add(6),      // a + b
-                Node::new_subtract(7), // (a + b) - c
-                Node::new_multiply(8), // d * e
-                Node::new_divide(9),   // ((a + b) - c) / (d * e)
-                Node::new_output(10),  // Final result
+                InputNode::new("a".to_string()).to_node(1),
+                InputNode::new("b".to_string()).to_node(2),
+                InputNode::new("c".to_string()).to_node(3),
+                InputNode::new("d".to_string()).to_node(4),
+                InputNode::new("e".to_string()).to_node(5),
+                AdditionNode::new().to_node(6),       // a + b
+                SubtractionNode::new().to_node(7),    // (a + b) - c
+                MultiplicationNode::new().to_node(8), // d * e
+                DivisionNode::new(9).to_node(9),      // ((a + b) - c) / (d * e)
+                OutputNode::new().to_node(10),        // Final result
             ];
 
             // Create edges for: ((a + b) - c) / (d * e)

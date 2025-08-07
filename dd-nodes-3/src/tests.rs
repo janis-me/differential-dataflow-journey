@@ -1,39 +1,38 @@
 #[cfg(test)]
 mod tests {
-    use crate::{Edge, InputEvent, Node, NodeValue, process_node_graph};
+    use crate::{
+        AdditionNode, DivisionNode, Edge, InputEvent, InputNode, MultiplicationNode, NodeValue,
+        OutputNode, SubtractionNode, process_node_graph,
+    };
     use differential_dataflow::AsCollection;
     use timely::dataflow::operators::ToStream;
 
     #[test]
     fn test_node_creation() {
-        let node = Node::new_add(1);
+        let node = AdditionNode::new().to_node(1);
         assert_eq!(node.id, 1);
-        assert!(node.requires_two_inputs());
-
-        let input_node = Node::new_input(2, "test".to_string());
-        assert!(!input_node.requires_two_inputs());
     }
 
     #[test]
     fn test_node_compute() {
-        let add_node = Node::new_add(1);
+        let add_node = AdditionNode::new().to_node(1);
         assert_eq!(add_node.compute(5, Some(3)), Some(8));
         assert_eq!(add_node.compute(5, None), None);
 
-        let subtract_node = Node::new_subtract(2);
+        let subtract_node = SubtractionNode::new().to_node(2);
         assert_eq!(subtract_node.compute(10, Some(3)), Some(7));
 
-        let multiply_node = Node::new_multiply(3);
+        let multiply_node = MultiplicationNode::new().to_node(3);
         assert_eq!(multiply_node.compute(4, Some(5)), Some(20));
 
-        let divide_node = Node::new_divide(4);
+        let divide_node = DivisionNode::new(4).to_node(4);
         assert_eq!(divide_node.compute(20, Some(4)), Some(5));
         assert_eq!(divide_node.compute(20, Some(0)), Some(0)); // Division by zero protection
 
-        let input_node = Node::new_input(5, "test".to_string());
+        let input_node = InputNode::new("test".to_string()).to_node(5);
         assert_eq!(input_node.compute(42, None), Some(42));
 
-        let output_node = Node::new_output(6);
+        let output_node = OutputNode::new().to_node(6);
         assert_eq!(output_node.compute(99, None), Some(99));
     }
 
@@ -79,10 +78,10 @@ mod tests {
                     let input_collection = input_data.into_iter().to_stream(scope).as_collection();
 
                     let nodes = vec![
-                        Node::new_input(1, "a".to_string()),
-                        Node::new_input(2, "b".to_string()),
-                        Node::new_add(3),
-                        Node::new_output(4),
+                        InputNode::new("a".to_string()).to_node(1),
+                        InputNode::new("b".to_string()).to_node(2),
+                        AdditionNode::new().to_node(3),
+                        OutputNode::new().to_node(4),
                     ];
 
                     let edges = vec![Edge::new(1, 3, 0), Edge::new(2, 3, 1), Edge::new(3, 4, 0)];
@@ -128,12 +127,12 @@ mod tests {
                     let input_collection = input_data.into_iter().to_stream(scope).as_collection();
 
                     let nodes = vec![
-                        Node::new_input(1, "a".to_string()),
-                        Node::new_input(2, "b".to_string()),
-                        Node::new_input(3, "c".to_string()),
-                        Node::new_add(4),
-                        Node::new_multiply(5),
-                        Node::new_output(6),
+                        InputNode::new("a".to_string()).to_node(1),
+                        InputNode::new("b".to_string()).to_node(2),
+                        InputNode::new("c".to_string()).to_node(3),
+                        AdditionNode::new().to_node(4),
+                        MultiplicationNode::new().to_node(5),
+                        OutputNode::new().to_node(6),
                     ];
 
                     let edges = vec![
@@ -189,16 +188,16 @@ mod tests {
                     let input_collection = input_data.into_iter().to_stream(scope).as_collection();
 
                     let nodes = vec![
-                        Node::new_input(1, "a".to_string()),
-                        Node::new_input(2, "b".to_string()),
-                        Node::new_input(3, "c".to_string()),
-                        Node::new_input(4, "d".to_string()),
-                        Node::new_input(5, "e".to_string()),
-                        Node::new_add(6),      // a + b
-                        Node::new_subtract(7), // (a + b) - c
-                        Node::new_multiply(8), // d * e
-                        Node::new_divide(9),   // ((a + b) - c) / (d * e)
-                        Node::new_output(10),  // Final result
+                        InputNode::new("a".to_string()).to_node(1),
+                        InputNode::new("b".to_string()).to_node(2),
+                        InputNode::new("c".to_string()).to_node(3),
+                        InputNode::new("d".to_string()).to_node(4),
+                        InputNode::new("e".to_string()).to_node(5),
+                        AdditionNode::new().to_node(6),       // a + b
+                        SubtractionNode::new().to_node(7),    // (a + b) - c
+                        MultiplicationNode::new().to_node(8), // d * e
+                        DivisionNode::new(9).to_node(9),      // ((a + b) - c) / (d * e)
+                        OutputNode::new().to_node(10),        // Final result
                     ];
 
                     let edges = vec![
@@ -246,10 +245,10 @@ mod tests {
                     let input_collection = input_data.into_iter().to_stream(scope).as_collection();
 
                     let nodes = vec![
-                        Node::new_input(1, "dividend".to_string()),
-                        Node::new_input(2, "divisor".to_string()),
-                        Node::new_divide(3),
-                        Node::new_output(4),
+                        InputNode::new("dividend".to_string()).to_node(1),
+                        InputNode::new("divisor".to_string()).to_node(2),
+                        DivisionNode::new(3).to_node(3),
+                        OutputNode::new().to_node(4),
                     ];
 
                     let edges = vec![Edge::new(1, 3, 0), Edge::new(2, 3, 1), Edge::new(3, 4, 0)];

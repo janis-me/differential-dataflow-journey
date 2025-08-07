@@ -4,7 +4,6 @@ pub type NodeId = u32;
 /// Trait for all node types to implement computation behavior
 pub trait NodeCompute {
     fn compute(&self, input1: i64, input2: Option<i64>) -> Option<i64>;
-    fn requires_two_inputs(&self) -> bool;
     fn node_type_name(&self) -> &'static str;
 }
 
@@ -18,15 +17,15 @@ impl InputNode {
     pub fn new(name: String) -> Self {
         Self { name }
     }
+
+    pub fn to_node(self, id: NodeId) -> Node {
+        Node::new(id, NodeType::Input(self))
+    }
 }
 
 impl NodeCompute for InputNode {
     fn compute(&self, input1: i64, _input2: Option<i64>) -> Option<i64> {
         Some(input1) // Input nodes just pass through their value
-    }
-
-    fn requires_two_inputs(&self) -> bool {
-        false
     }
 
     fn node_type_name(&self) -> &'static str {
@@ -42,15 +41,15 @@ impl OutputNode {
     pub fn new() -> Self {
         Self
     }
+
+    pub fn to_node(self, id: NodeId) -> Node {
+        Node::new(id, NodeType::Output(self))
+    }
 }
 
 impl NodeCompute for OutputNode {
     fn compute(&self, input1: i64, _input2: Option<i64>) -> Option<i64> {
         Some(input1) // Output nodes just pass through their input
-    }
-
-    fn requires_two_inputs(&self) -> bool {
-        false
     }
 
     fn node_type_name(&self) -> &'static str {
@@ -66,15 +65,15 @@ impl AdditionNode {
     pub fn new() -> Self {
         Self
     }
+
+    pub fn to_node(self, id: NodeId) -> Node {
+        Node::new(id, NodeType::Add(self))
+    }
 }
 
 impl NodeCompute for AdditionNode {
     fn compute(&self, input1: i64, input2: Option<i64>) -> Option<i64> {
         input2.map(|val2| input1 + val2)
-    }
-
-    fn requires_two_inputs(&self) -> bool {
-        true
     }
 
     fn node_type_name(&self) -> &'static str {
@@ -90,15 +89,15 @@ impl SubtractionNode {
     pub fn new() -> Self {
         Self
     }
+
+    pub fn to_node(self, id: NodeId) -> Node {
+        Node::new(id, NodeType::Subtract(self))
+    }
 }
 
 impl NodeCompute for SubtractionNode {
     fn compute(&self, input1: i64, input2: Option<i64>) -> Option<i64> {
         input2.map(|val2| input1 - val2)
-    }
-
-    fn requires_two_inputs(&self) -> bool {
-        true
     }
 
     fn node_type_name(&self) -> &'static str {
@@ -114,15 +113,15 @@ impl MultiplicationNode {
     pub fn new() -> Self {
         Self
     }
+
+    pub fn to_node(self, id: NodeId) -> Node {
+        Node::new(id, NodeType::Multiply(self))
+    }
 }
 
 impl NodeCompute for MultiplicationNode {
     fn compute(&self, input1: i64, input2: Option<i64>) -> Option<i64> {
         input2.map(|val2| input1 * val2)
-    }
-
-    fn requires_two_inputs(&self) -> bool {
-        true
     }
 
     fn node_type_name(&self) -> &'static str {
@@ -140,6 +139,10 @@ impl DivisionNode {
     pub fn new(node_id: NodeId) -> Self {
         Self { node_id }
     }
+
+    pub fn to_node(self, id: NodeId) -> Node {
+        Node::new(id, NodeType::Divide(self))
+    }
 }
 
 impl NodeCompute for DivisionNode {
@@ -156,10 +159,6 @@ impl NodeCompute for DivisionNode {
                 Some(0)
             }
         })
-    }
-
-    fn requires_two_inputs(&self) -> bool {
-        true
     }
 
     fn node_type_name(&self) -> &'static str {
@@ -230,59 +229,6 @@ impl Node {
     /// Creates a new node with the given ID and type
     pub fn new(id: NodeId, node_type: NodeType) -> Self {
         Node { id, node_type }
-    }
-
-    /// Creates a new input node
-    pub fn new_input(id: NodeId, name: String) -> Self {
-        Node {
-            id,
-            node_type: NodeType::Input(InputNode::new(name)),
-        }
-    }
-
-    /// Creates a new output node
-    pub fn new_output(id: NodeId) -> Self {
-        Node {
-            id,
-            node_type: NodeType::Output(OutputNode::new()),
-        }
-    }
-
-    /// Creates a new addition node
-    pub fn new_add(id: NodeId) -> Self {
-        Node {
-            id,
-            node_type: NodeType::Add(AdditionNode::new()),
-        }
-    }
-
-    /// Creates a new subtraction node
-    pub fn new_subtract(id: NodeId) -> Self {
-        Node {
-            id,
-            node_type: NodeType::Subtract(SubtractionNode::new()),
-        }
-    }
-
-    /// Creates a new multiplication node
-    pub fn new_multiply(id: NodeId) -> Self {
-        Node {
-            id,
-            node_type: NodeType::Multiply(MultiplicationNode::new()),
-        }
-    }
-
-    /// Creates a new division node
-    pub fn new_divide(id: NodeId) -> Self {
-        Node {
-            id,
-            node_type: NodeType::Divide(DivisionNode::new(id)),
-        }
-    }
-
-    /// Determines if this node requires two inputs for computation
-    pub fn requires_two_inputs(&self) -> bool {
-        self.node_type.as_compute().requires_two_inputs()
     }
 
     /// Performs the computation for this node given input values

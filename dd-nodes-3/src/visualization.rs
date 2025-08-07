@@ -1,3 +1,5 @@
+#[cfg(test)]
+use crate::graph::{AdditionNode, InputNode, MultiplicationNode};
 use crate::graph::{Edge, Node, NodeId, NodeType};
 use std::collections::HashMap;
 use std::fmt::Write;
@@ -115,14 +117,14 @@ pub fn save_graph_as_dot_detailed(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::graph::{Edge, Node};
+    use crate::graph::Edge;
 
     #[test]
     fn test_dot_generation() {
         let mut nodes = HashMap::new();
-        nodes.insert(0, Node::new_input(0, "input1".to_string()));
-        nodes.insert(1, Node::new_input(1, "input2".to_string()));
-        nodes.insert(2, Node::new_add(2));
+        nodes.insert(0, InputNode::new("input1".to_string()).to_node(0));
+        nodes.insert(1, InputNode::new("input2".to_string()).to_node(1));
+        nodes.insert(2, AdditionNode::new().to_node(2));
 
         let edges = vec![Edge::new(0, 2, 0), Edge::new(1, 2, 1)];
 
@@ -139,8 +141,8 @@ mod tests {
     #[test]
     fn test_dot_detailed() {
         let mut nodes = HashMap::new();
-        nodes.insert(0, Node::new_input(0, "x".to_string()));
-        nodes.insert(1, Node::new_multiply(1));
+        nodes.insert(0, InputNode::new("x".to_string()).to_node(0));
+        nodes.insert(1, MultiplicationNode::new().to_node(1));
 
         let edges = vec![Edge::new(0, 1, 0)];
 
