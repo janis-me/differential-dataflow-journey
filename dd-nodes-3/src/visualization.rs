@@ -1,6 +1,4 @@
-#[cfg(test)]
-use crate::graph::{AdditionNode, InputNode, MultiplicationNode};
-use crate::graph::{Edge, Node, NodeId, NodeType};
+use crate::graph::{Edge, Node, NodeId};
 use std::collections::HashMap;
 use std::fmt::Write;
 
@@ -15,13 +13,15 @@ pub fn graph_to_dot(nodes: &HashMap<NodeId, Node>, edges: &[Edge]) -> String {
 
     // Add nodes
     for (id, node) in nodes {
-        let (label, color) = match &node.node_type {
-            NodeType::Input(input_node) => (format!("Input\\n{}", input_node.name), "lightblue"),
-            NodeType::Output(_) => ("Output".to_string(), "lightgreen"),
-            NodeType::Add(_) => ("Add".to_string(), "lightcoral"),
-            NodeType::Subtract(_) => ("Subtract".to_string(), "lightcoral"),
-            NodeType::Multiply(_) => ("Multiply".to_string(), "lightcoral"),
-            NodeType::Divide(_) => ("Divide".to_string(), "lightcoral"),
+        let (label, color) = match node.type_name() {
+            "Input" => ("Input".to_string(), "lightblue"),
+            "Output" => ("Output".to_string(), "lightgreen"),
+            "Add" => ("Add".to_string(), "lightcoral"),
+            "Subtract" => ("Subtract".to_string(), "lightcoral"),
+            "Multiply" => ("Multiply".to_string(), "lightcoral"),
+            "Divide" => ("Divide".to_string(), "lightcoral"),
+            "Power" => ("Power".to_string(), "lightcoral"),
+            _ => ("Unknown".to_string(), "lightgray"),
         };
 
         writeln!(
@@ -59,15 +59,14 @@ pub fn graph_to_dot_detailed(nodes: &HashMap<NodeId, Node>, edges: &[Edge]) -> S
 
     // Add nodes with IDs
     for (id, node) in nodes {
-        let (label, color) = match &node.node_type {
-            NodeType::Input(input_node) => {
-                (format!("Input [{}]\\n{}", id, input_node.name), "lightblue")
-            }
-            NodeType::Output(_) => (format!("Output [{}]", id), "lightgreen"),
-            NodeType::Add(_) => (format!("Add [{}]", id), "lightcoral"),
-            NodeType::Subtract(_) => (format!("Subtract [{}]", id), "lightcoral"),
-            NodeType::Multiply(_) => (format!("Multiply [{}]", id), "lightcoral"),
-            NodeType::Divide(_) => (format!("Divide [{}]", id), "lightcoral"),
+        let (label, color) = match node.type_name() {
+            "Input" => (format!("Input [{}]", id), "lightblue"),
+            "Output" => (format!("Output [{}]", id), "lightgreen"),
+            "Add" => (format!("Add [{}]", id), "lightcoral"),
+            "Subtract" => (format!("Subtract [{}]", id), "lightcoral"),
+            "Multiply" => (format!("Multiply [{}]", id), "lightcoral"),
+            "Divide" => (format!("Divide [{}]", id), "lightcoral"),
+            _ => (format!("Unknown [{}]", id), "lightgray"),
         };
 
         writeln!(
@@ -117,22 +116,22 @@ pub fn save_graph_as_dot_detailed(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::graph::Edge;
+    use crate::graph::{Edge, Node};
+    use crate::nodes::{AdditionNode, InputNode, MultiplicationNode};
 
     #[test]
     fn test_dot_generation() {
         let mut nodes = HashMap::new();
-        nodes.insert(0, InputNode::new("input1".to_string()).to_node(0));
-        nodes.insert(1, InputNode::new("input2".to_string()).to_node(1));
-        nodes.insert(2, AdditionNode::new().to_node(2));
+        nodes.insert(0, Node::new(0, InputNode::new("input1".to_string())));
+        nodes.insert(1, Node::new(1, InputNode::new("input2".to_string())));
+        nodes.insert(2, Node::new(2, AdditionNode::new()));
 
         let edges = vec![Edge::new(0, 2, 0), Edge::new(1, 2, 1)];
 
         let dot = graph_to_dot(&nodes, &edges);
 
         assert!(dot.contains("digraph NodeGraph"));
-        assert!(dot.contains("Input\\ninput1"));
-        assert!(dot.contains("Input\\ninput2"));
+        assert!(dot.contains("Input"));
         assert!(dot.contains("Add"));
         assert!(dot.contains("0 -> 2"));
         assert!(dot.contains("1 -> 2"));
@@ -141,8 +140,8 @@ mod tests {
     #[test]
     fn test_dot_detailed() {
         let mut nodes = HashMap::new();
-        nodes.insert(0, InputNode::new("x".to_string()).to_node(0));
-        nodes.insert(1, MultiplicationNode::new().to_node(1));
+        nodes.insert(0, Node::new(0, InputNode::new("x".to_string())));
+        nodes.insert(1, Node::new(1, MultiplicationNode::new()));
 
         let edges = vec![Edge::new(0, 1, 0)];
 

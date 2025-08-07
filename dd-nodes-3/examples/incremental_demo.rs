@@ -1,4 +1,4 @@
-use dd_nodes::{AdditionNode, Edge, InputEvent, InputNode, OutputNode, process_node_graph};
+use dd_nodes::{AdditionNode, Edge, InputEvent, InputNode, Node, OutputNode, process_node_graph};
 use differential_dataflow::AsCollection;
 use timely::dataflow::operators::*;
 
@@ -28,10 +28,10 @@ fn main() {
 
             // Simple graph: x + y -> output
             let nodes = vec![
-                InputNode::new("x".to_string()).to_node(1),
-                InputNode::new("y".to_string()).to_node(2),
-                AdditionNode::new().to_node(3),
-                OutputNode::new().to_node(4),
+                Node::new(1, InputNode::new("x".to_string())),
+                Node::new(2, InputNode::new("y".to_string())),
+                Node::new(3, AdditionNode::new()),
+                Node::new(4, OutputNode::new()),
             ];
 
             let edges = vec![

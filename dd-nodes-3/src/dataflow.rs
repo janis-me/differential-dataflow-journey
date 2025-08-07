@@ -1,4 +1,4 @@
-use crate::graph::{Edge, InputEvent, Node, NodeId, NodeType, NodeValue};
+use crate::graph::{Edge, InputEvent, Node, NodeId, NodeValue};
 use crate::topology::topological_sort;
 use differential_dataflow::Collection;
 use differential_dataflow::operators::*;
@@ -25,13 +25,10 @@ impl NodeInputs {
     }
 
     fn is_ready_for_computation(&self, node: &Node) -> bool {
-        match &node.node_type {
-            NodeType::Input(_) => self.inputs.contains_key(&0),
-            NodeType::Output(_) => self.inputs.contains_key(&0),
-            NodeType::Add(_)
-            | NodeType::Subtract(_)
-            | NodeType::Multiply(_)
-            | NodeType::Divide(_) => self.inputs.contains_key(&0) && self.inputs.contains_key(&1),
+        match node.input_count() {
+            1 => self.inputs.contains_key(&0),
+            2 => self.inputs.contains_key(&0) && self.inputs.contains_key(&1),
+            _ => false, // For now, we only support 1 or 2 inputs
         }
     }
 
@@ -83,7 +80,7 @@ where
         let node = &node_map[&node_id];
 
         // Skip input nodes as they're already in our collection
-        if matches!(node.node_type, NodeType::Input(_)) {
+        if node.type_name() == "Input" {
             continue;
         }
 

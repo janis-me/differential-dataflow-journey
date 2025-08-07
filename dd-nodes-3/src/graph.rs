@@ -1,201 +1,64 @@
+use dyn_clone::DynClone;
+
 /// Unique identifier for nodes in the graph
 pub type NodeId = u32;
 
 /// Trait for all node types to implement computation behavior
-pub trait NodeCompute {
+pub trait NodeCompute: std::fmt::Debug + DynClone {
     fn compute(&self, input1: i64, input2: Option<i64>) -> Option<i64>;
     fn node_type_name(&self) -> &'static str;
-}
 
-/// Input node that provides initial values to the graph
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct InputNode {
-    pub name: String,
-}
-
-impl InputNode {
-    pub fn new(name: String) -> Self {
-        Self { name }
+    /// Number of required inputs for this node type
+    fn input_count(&self) -> u8 {
+        2 // Default to 2 inputs for most operations
     }
 
-    pub fn to_node(self, id: NodeId) -> Node {
-        Node::new(id, NodeType::Input(self))
+    /// Number of outputs for this node type
+    fn output_count(&self) -> u8 {
+        1 // Default to 1 output for most operations
     }
 }
 
-impl NodeCompute for InputNode {
-    fn compute(&self, input1: i64, _input2: Option<i64>) -> Option<i64> {
-        Some(input1) // Input nodes just pass through their value
-    }
+dyn_clone::clone_trait_object!(NodeCompute);
 
-    fn node_type_name(&self) -> &'static str {
-        "Input"
-    }
-}
-
-/// Output node that collects final results
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct OutputNode;
-
-impl OutputNode {
-    pub fn new() -> Self {
-        Self
-    }
-
-    pub fn to_node(self, id: NodeId) -> Node {
-        Node::new(id, NodeType::Output(self))
-    }
-}
-
-impl NodeCompute for OutputNode {
-    fn compute(&self, input1: i64, _input2: Option<i64>) -> Option<i64> {
-        Some(input1) // Output nodes just pass through their input
-    }
-
-    fn node_type_name(&self) -> &'static str {
-        "Output"
-    }
-}
-
-/// Addition operation node: output = input1 + input2
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct AdditionNode;
-
-impl AdditionNode {
-    pub fn new() -> Self {
-        Self
-    }
-
-    pub fn to_node(self, id: NodeId) -> Node {
-        Node::new(id, NodeType::Add(self))
-    }
-}
-
-impl NodeCompute for AdditionNode {
-    fn compute(&self, input1: i64, input2: Option<i64>) -> Option<i64> {
-        input2.map(|val2| input1 + val2)
-    }
-
-    fn node_type_name(&self) -> &'static str {
-        "Add"
-    }
-}
-
-/// Subtraction operation node: output = input1 - input2
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct SubtractionNode;
-
-impl SubtractionNode {
-    pub fn new() -> Self {
-        Self
-    }
-
-    pub fn to_node(self, id: NodeId) -> Node {
-        Node::new(id, NodeType::Subtract(self))
-    }
-}
-
-impl NodeCompute for SubtractionNode {
-    fn compute(&self, input1: i64, input2: Option<i64>) -> Option<i64> {
-        input2.map(|val2| input1 - val2)
-    }
-
-    fn node_type_name(&self) -> &'static str {
-        "Subtract"
-    }
-}
-
-/// Multiplication operation node: output = input1 * input2
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct MultiplicationNode;
-
-impl MultiplicationNode {
-    pub fn new() -> Self {
-        Self
-    }
-
-    pub fn to_node(self, id: NodeId) -> Node {
-        Node::new(id, NodeType::Multiply(self))
-    }
-}
-
-impl NodeCompute for MultiplicationNode {
-    fn compute(&self, input1: i64, input2: Option<i64>) -> Option<i64> {
-        input2.map(|val2| input1 * val2)
-    }
-
-    fn node_type_name(&self) -> &'static str {
-        "Multiply"
-    }
-}
-
-/// Division operation node: output = input1 / input2 (with zero-division protection)
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct DivisionNode {
-    pub node_id: NodeId,
-}
-
-impl DivisionNode {
-    pub fn new(node_id: NodeId) -> Self {
-        Self { node_id }
-    }
-
-    pub fn to_node(self, id: NodeId) -> Node {
-        Node::new(id, NodeType::Divide(self))
-    }
-}
-
-impl NodeCompute for DivisionNode {
-    fn compute(&self, input1: i64, input2: Option<i64>) -> Option<i64> {
-        input2.and_then(|val2| {
-            if val2 != 0 {
-                Some(input1 / val2)
-            } else {
-                // Protect against division by zero
-                println!(
-                    "Warning: Division by zero in node {}, returning 0",
-                    self.node_id
-                );
-                Some(0)
-            }
-        })
-    }
-
-    fn node_type_name(&self) -> &'static str {
-        "Divide"
-    }
-}
-
-/// Represents the different types of operations a node can perform
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub enum NodeType {
-    Input(InputNode),
-    Output(OutputNode),
-    Add(AdditionNode),
-    Subtract(SubtractionNode),
-    Multiply(MultiplicationNode),
-    Divide(DivisionNode),
-}
-
-impl NodeType {
-    /// Get the computation trait object for this node type
-    pub fn as_compute(&self) -> &dyn NodeCompute {
-        match self {
-            NodeType::Input(node) => node,
-            NodeType::Output(node) => node,
-            NodeType::Add(node) => node,
-            NodeType::Subtract(node) => node,
-            NodeType::Multiply(node) => node,
-            NodeType::Divide(node) => node,
-        }
-    }
-}
+/// Type-erased node for storage in collections
+pub type AnyNode = Box<dyn NodeCompute + Send + Sync>;
 
 /// Represents a node in the computation graph
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Clone)]
 pub struct Node {
     pub id: NodeId,
-    pub node_type: NodeType,
+    pub compute: AnyNode,
+}
+
+impl Node {
+    /// Creates a new node with the given ID and computation type
+    pub fn new<T: NodeCompute + Send + Sync + 'static>(id: NodeId, compute: T) -> Self {
+        Node {
+            id,
+            compute: Box::new(compute),
+        }
+    }
+
+    /// Performs the computation for this node given input values
+    pub fn compute(&self, input1: i64, input2: Option<i64>) -> Option<i64> {
+        self.compute.compute(input1, input2)
+    }
+
+    /// Get the type name for this node
+    pub fn type_name(&self) -> &'static str {
+        self.compute.node_type_name()
+    }
+
+    /// Get the number of inputs this node expects
+    pub fn input_count(&self) -> u8 {
+        self.compute.input_count()
+    }
+
+    /// Get the number of outputs this node produces
+    pub fn output_count(&self) -> u8 {
+        self.compute.output_count()
+    }
 }
 
 /// Represents an edge connecting two nodes in the graph
@@ -223,23 +86,6 @@ pub struct InputEvent {
     pub node_id: NodeId,
     pub new_value: i64,
     pub timestamp: u64,
-}
-
-impl Node {
-    /// Creates a new node with the given ID and type
-    pub fn new(id: NodeId, node_type: NodeType) -> Self {
-        Node { id, node_type }
-    }
-
-    /// Performs the computation for this node given input values
-    pub fn compute(&self, input1: i64, input2: Option<i64>) -> Option<i64> {
-        self.node_type.as_compute().compute(input1, input2)
-    }
-
-    /// Get the type name for this node
-    pub fn type_name(&self) -> &'static str {
-        self.node_type.as_compute().node_type_name()
-    }
 }
 
 impl InputEvent {

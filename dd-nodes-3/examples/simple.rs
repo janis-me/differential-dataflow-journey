@@ -1,4 +1,7 @@
-use dd_nodes::{Edge, InputEvent, InputNode, AdditionNode, MultiplicationNode, OutputNode, process_node_graph};
+use dd_nodes::{
+    AdditionNode, Edge, InputEvent, InputNode, MultiplicationNode, Node, OutputNode,
+    process_node_graph,
+};
 use differential_dataflow::AsCollection;
 use timely::dataflow::operators::*;
 
@@ -24,12 +27,12 @@ fn main() {
 
             // Create nodes
             let nodes = vec![
-                InputNode::new("input1".to_string()).to_node(1),
-                InputNode::new("input2".to_string()).to_node(2),
-                InputNode::new("input3".to_string()).to_node(3),
-                AdditionNode::new().to_node(4), // Add input1 + input2
-                MultiplicationNode::new().to_node(5), // Multiply result with input3
-                OutputNode::new().to_node(6),           // Final output
+                Node::new(1, InputNode::new("input1".to_string())),
+                Node::new(2, InputNode::new("input2".to_string())),
+                Node::new(3, InputNode::new("input3".to_string())),
+                Node::new(4, AdditionNode::new()), // Add input1 + input2
+                Node::new(5, MultiplicationNode::new()), // Multiply result with input3
+                Node::new(6, OutputNode::new()),   // Final output
             ];
 
             // Create edges defining the computation flow

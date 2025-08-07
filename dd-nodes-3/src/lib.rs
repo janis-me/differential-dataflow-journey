@@ -1,6 +1,7 @@
 pub mod builder;
 pub mod dataflow;
 pub mod graph;
+pub mod nodes;
 pub mod topology;
 pub mod visualization;
 
@@ -10,9 +11,10 @@ mod tests;
 // Re-export commonly used types and functions
 pub use builder::GraphBuilder;
 pub use dataflow::process_node_graph;
-pub use graph::{
-    AdditionNode, DivisionNode, Edge, InputEvent, InputNode, MultiplicationNode, Node, NodeId,
-    NodeType, NodeValue, OutputNode, SubtractionNode,
+pub use graph::{Edge, InputEvent, Node, NodeCompute, NodeId, NodeValue};
+pub use nodes::{
+    AdditionNode, DivisionNode, InputNode, MultiplicationNode, OutputNode, PowerNode,
+    SubtractionNode,
 };
 pub use topology::topological_sort;
 pub use visualization::{

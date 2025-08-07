@@ -1,5 +1,5 @@
 use dd_nodes::{
-    AdditionNode, DivisionNode, Edge, InputEvent, InputNode, MultiplicationNode, OutputNode,
+    AdditionNode, DivisionNode, Edge, InputEvent, InputNode, MultiplicationNode, Node, OutputNode,
     SubtractionNode, process_node_graph,
 };
 use differential_dataflow::AsCollection;
@@ -27,16 +27,16 @@ fn main() {
 
             // Create nodes
             let nodes = vec![
-                InputNode::new("a".to_string()).to_node(1),
-                InputNode::new("b".to_string()).to_node(2),
-                InputNode::new("c".to_string()).to_node(3),
-                InputNode::new("d".to_string()).to_node(4),
-                InputNode::new("e".to_string()).to_node(5),
-                AdditionNode::new().to_node(6),       // a + b
-                SubtractionNode::new().to_node(7),    // (a + b) - c
-                MultiplicationNode::new().to_node(8), // d * e
-                DivisionNode::new(9).to_node(9),      // ((a + b) - c) / (d * e)
-                OutputNode::new().to_node(10),        // Final result
+                Node::new(1, InputNode::new("a".to_string())),
+                Node::new(2, InputNode::new("b".to_string())),
+                Node::new(3, InputNode::new("c".to_string())),
+                Node::new(4, InputNode::new("d".to_string())),
+                Node::new(5, InputNode::new("e".to_string())),
+                Node::new(6, AdditionNode::new()),       // a + b
+                Node::new(7, SubtractionNode::new()),    // (a + b) - c
+                Node::new(8, MultiplicationNode::new()), // d * e
+                Node::new(9, DivisionNode::new(9)),      // ((a + b) - c) / (d * e)
+                Node::new(10, OutputNode::new()),        // Final result
             ];
 
             // Create edges for: ((a + b) - c) / (d * e)

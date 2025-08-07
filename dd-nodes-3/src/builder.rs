@@ -1,5 +1,6 @@
-use crate::graph::{
-    AdditionNode, DivisionNode, Edge, InputNode, MultiplicationNode, Node, NodeId, OutputNode,
+use crate::graph::{Edge, Node, NodeId};
+use crate::nodes::{
+    AdditionNode, DivisionNode, InputNode, MultiplicationNode, OutputNode, PowerNode,
     SubtractionNode,
 };
 use std::collections::HashMap;
@@ -26,7 +27,7 @@ impl GraphBuilder {
         let id = self.next_id;
         self.next_id += 1;
         self.nodes
-            .insert(id, InputNode::new(name.to_string()).to_node(id));
+            .insert(id, Node::new(id, InputNode::new(name.to_string())));
         id
     }
 
@@ -34,7 +35,7 @@ impl GraphBuilder {
     pub fn add_output(&mut self) -> NodeId {
         let id = self.next_id;
         self.next_id += 1;
-        self.nodes.insert(id, OutputNode::new().to_node(id));
+        self.nodes.insert(id, Node::new(id, OutputNode::new()));
         id
     }
 
@@ -42,7 +43,7 @@ impl GraphBuilder {
     pub fn add_add(&mut self) -> NodeId {
         let id = self.next_id;
         self.next_id += 1;
-        self.nodes.insert(id, AdditionNode::new().to_node(id));
+        self.nodes.insert(id, Node::new(id, AdditionNode::new()));
         id
     }
 
@@ -50,7 +51,7 @@ impl GraphBuilder {
     pub fn add_subtract(&mut self) -> NodeId {
         let id = self.next_id;
         self.next_id += 1;
-        self.nodes.insert(id, SubtractionNode::new().to_node(id));
+        self.nodes.insert(id, Node::new(id, SubtractionNode::new()));
         id
     }
 
@@ -58,7 +59,8 @@ impl GraphBuilder {
     pub fn add_multiply(&mut self) -> NodeId {
         let id = self.next_id;
         self.next_id += 1;
-        self.nodes.insert(id, MultiplicationNode::new().to_node(id));
+        self.nodes
+            .insert(id, Node::new(id, MultiplicationNode::new()));
         id
     }
 
@@ -66,7 +68,15 @@ impl GraphBuilder {
     pub fn add_divide(&mut self) -> NodeId {
         let id = self.next_id;
         self.next_id += 1;
-        self.nodes.insert(id, DivisionNode::new(id).to_node(id));
+        self.nodes.insert(id, Node::new(id, DivisionNode::new(id)));
+        id
+    }
+
+    /// Add a power operation node
+    pub fn add_power(&mut self) -> NodeId {
+        let id = self.next_id;
+        self.next_id += 1;
+        self.nodes.insert(id, Node::new(id, PowerNode::new()));
         id
     }
 
