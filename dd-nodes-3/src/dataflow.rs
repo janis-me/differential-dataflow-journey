@@ -4,38 +4,64 @@ use differential_dataflow::Collection;
 use differential_dataflow::operators::*;
 use std::collections::HashMap;
 
-/// Helper struct to organize inputs for a node by input slot
-#[derive(Debug)]
-struct NodeInputs {
-    inputs: HashMap<u8, i64>, // input_slot -> value
-    timestamp: u64,
+/// Helper struct to manage differential inputs for a node
+/// This maintains incremental state and handles additions/retractions properly
+#[derive(Debug, Clone)]
+struct DifferentialNodeInputs {
+    current_values: HashMap<u8, (i64, u64)>, // slot -> (value, timestamp)
 }
 
-impl NodeInputs {
+impl DifferentialNodeInputs {
     fn new() -> Self {
-        NodeInputs {
-            inputs: HashMap::new(),
-            timestamp: 0,
+        DifferentialNodeInputs {
+            current_values: HashMap::new(),
         }
     }
 
-    fn add_input(&mut self, slot: u8, value: i64, timestamp: u64) {
-        self.inputs.insert(slot, value);
-        self.timestamp = self.timestamp.max(timestamp);
+    /// Apply a differential update (addition or retraction)
+    fn apply_diff(&mut self, slot: u8, value: i64, timestamp: u64, diff: isize) {
+        if diff > 0 {
+            // Addition: add or update the input value
+            self.current_values.insert(slot, (value, timestamp));
+        } else {
+            // Retraction: remove the input value
+            self.current_values.remove(&slot);
+        }
     }
 
-    fn is_ready_for_computation(&self, node: &Node) -> bool {
+    /// Check if we have all required inputs for computation
+    fn is_complete(&self, node: &Node) -> bool {
         match node.input_count() {
-            1 => self.inputs.contains_key(&0),
-            2 => self.inputs.contains_key(&0) && self.inputs.contains_key(&1),
+            1 => self.current_values.contains_key(&0),
+            2 => self.current_values.contains_key(&0) && self.current_values.contains_key(&1),
             _ => false, // For now, we only support 1 or 2 inputs
         }
     }
 
-    fn get_computation_inputs(&self) -> (Option<i64>, Option<i64>) {
-        let input1 = self.inputs.get(&0).copied();
-        let input2 = self.inputs.get(&1).copied();
-        (input1, input2)
+    /// Get the maximum timestamp of all current inputs
+    fn max_timestamp(&self) -> u64 {
+        self.current_values
+            .values()
+            .map(|(_, timestamp)| *timestamp)
+            .max()
+            .unwrap_or(0)
+    }
+
+    /// Compute result if all required inputs are available
+    fn compute_if_ready(&self, node: &Node) -> Option<NodeValue> {
+        if !self.is_complete(node) {
+            return None;
+        }
+
+        let input1 = self.current_values.get(&0).map(|(value, _)| *value);
+        let input2 = self.current_values.get(&1).map(|(value, _)| *value);
+
+        node.compute(input1.unwrap_or(0), input2)
+            .map(|result| NodeValue {
+                node_id: node.id,
+                value: result,
+                timestamp: self.max_timestamp() + 1,
+            })
     }
 }
 
@@ -75,7 +101,8 @@ where
     // Start with input values
     let mut all_computed_values = input_values.clone();
 
-    // Process non-input nodes in topological order
+    // Create parallel differential operators for each computation node
+    // This replaces sequential processing with true differential dataflow
     for &node_id in &execution_order {
         let node = &node_map[&node_id];
 
@@ -91,61 +118,64 @@ where
             continue; // No inputs, skip this node
         }
 
-        // Create a new computation for this specific node
-        let incoming_clone1 = incoming.clone();
-        let incoming_clone2 = incoming.clone();
-
-        let node_computation = all_computed_values
-            .clone()
-            .filter(move |nv| {
-                // Only include values that are inputs to the current node
-                incoming_clone1
-                    .iter()
-                    .any(|(source_id, _)| *source_id == nv.node_id)
-            })
-            .map(move |nv| {
-                // Find the input slot for this value
-                let input_slot = incoming_clone2
-                    .iter()
-                    .find(|(source_id, _)| *source_id == nv.node_id)
-                    .map(|(_, slot)| *slot)
-                    .unwrap_or(0);
-
-                (node_id, (input_slot, nv.value, nv.timestamp))
-            })
-            .reduce({
-                let node_clone = node.clone();
-                move |_dest_node, input_data, output| {
-                    let mut node_inputs = NodeInputs::new();
-
-                    // Collect all inputs for this node
-                    for ((slot, value, timestamp), _diff) in input_data.iter() {
-                        node_inputs.add_input(*slot, *value, *timestamp);
-                    }
-
-                    // Check if we have all required inputs
-                    if node_inputs.is_ready_for_computation(&node_clone) {
-                        let (input1, input2) = node_inputs.get_computation_inputs();
-
-                        // Use the node's compute method
-                        if let Some(result) = node_clone.compute(input1.unwrap_or(0), input2) {
-                            output.push((
-                                NodeValue {
-                                    node_id: node_clone.id,
-                                    value: result,
-                                    timestamp: node_inputs.timestamp + 1,
-                                },
-                                1,
-                            ));
-                        }
-                    }
-                }
-            })
-            .map(|(_, node_value)| node_value);
+        // Create a differential operator for this specific node
+        // This operates on the current state of all_computed_values and responds
+        // incrementally to changes in its inputs
+        let node_computation =
+            create_differential_node_operator(node.clone(), incoming, &all_computed_values);
 
         // Add the computed values to our collection
         all_computed_values = all_computed_values.concat(&node_computation);
     }
 
     all_computed_values
+}
+
+/// Create a differential operator for a single node that responds incrementally to input changes
+fn create_differential_node_operator<G>(
+    node: Node,
+    incoming_edges: Vec<(NodeId, u8)>,
+    input_values: &Collection<G, NodeValue, isize>,
+) -> Collection<G, NodeValue, isize>
+where
+    G: timely::dataflow::Scope<Timestamp = u64>,
+{
+    let incoming_clone1 = incoming_edges.clone();
+    let incoming_clone2 = incoming_edges.clone();
+
+    input_values
+        .clone()
+        .filter(move |nv| {
+            // Only include values that are inputs to this node
+            incoming_clone1
+                .iter()
+                .any(|(source_id, _)| *source_id == nv.node_id)
+        })
+        .map(move |nv| {
+            // Find the input slot for this value
+            let input_slot = incoming_clone2
+                .iter()
+                .find(|(source_id, _)| *source_id == nv.node_id)
+                .map(|(_, slot)| *slot)
+                .unwrap_or(0);
+
+            (node.id, (input_slot, nv.value, nv.timestamp))
+        })
+        .reduce({
+            let node_clone = node.clone();
+            move |_dest_node, input_data, output| {
+                let mut node_inputs = DifferentialNodeInputs::new();
+
+                // Apply all differential updates (additions and retractions)
+                for ((slot, value, timestamp), diff) in input_data.iter() {
+                    node_inputs.apply_diff(*slot, *value, *timestamp, *diff);
+                }
+
+                // Only compute if we have all required inputs
+                if let Some(result) = node_inputs.compute_if_ready(&node_clone) {
+                    output.push((result, 1));
+                }
+            }
+        })
+        .map(|(_, node_value)| node_value)
 }
