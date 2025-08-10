@@ -1,0 +1,14 @@
+[package]
+name = "graphinc"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+name = "graphinc"
+path = "src/lib.rs"
+
+[dependencies]
+depends = "0.11.0"
+
+[patch.crates-io]
+depends = { git="https://github.com/janis-me/depends-rs", branch="fix/export-diagnostics-visitor" }
